@@ -1,0 +1,1891 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AI-Assisted 3D Mapping &amp; Autonomous 4WD Rover — Group 4 | MNU</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Cairo (Arabic), Space Grotesk & Inter (English), IBM Plex Mono (Telemetry) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <!-- QRCode.js for High-Res Poster QR Generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- Modern Three.js v0.160.0 ES Modules Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#050a08',
+            mnuGreen: '#0f4c35',
+            emeraldNeon: '#10b981',
+            goldAccent: '#d4af37',
+          },
+          fontFamily: {
+            sans: ['Cairo', 'Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'Cairo', 'sans-serif'],
+            mono: ['IBM Plex Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      background-color: #050a08;
+      color: #f1f5f9;
+      font-family: 'Cairo', 'Inter', sans-serif;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 12% 0%, rgba(15, 76, 53, 0.22), transparent 38%),
+        radial-gradient(circle at 88% 12%, rgba(212, 175, 55, 0.08), transparent 34%);
+    }
+    html[dir="ltr"] body {
+      font-family: 'Inter', 'Space Grotesk', 'Cairo', sans-serif;
+    }
+
+    /* Luxury Engineering Glassmorphism */
+    .glass {
+      background: linear-gradient(155deg, rgba(12, 24, 20, 0.86), rgba(6, 12, 10, 0.94));
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(16, 185, 129, 0.22);
+      box-shadow: 0 18px 42px -14px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+    .glass-gold {
+      border-color: rgba(212, 175, 55, 0.38);
+    }
+    .glass-hud {
+      background: rgba(5, 10, 8, 0.76);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+    }
+
+    /* Custom Studio Slider */
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.35), rgba(212, 175, 55, 0.55));
+      outline: none;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #10b981;
+      border: 2px solid #ecfdf5;
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.9);
+      cursor: pointer;
+    }
+
+    /* WebGL Canvas */
+    #threeCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: pan-y;
+    }
+
+    /* 3D Component Hotspot Pins */
+    .hotspot-pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 26px;
+      height: 26px;
+      border-radius: 9999px;
+      background: rgba(5, 10, 8, 0.85);
+      border: 2px solid #10b981;
+      color: #ecfdf5;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.65);
+      transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+      z-index: 15;
+    }
+    .hotspot-pin:hover, .hotspot-pin.active {
+      transform: translate(-50%, -50%) scale(1.2);
+      background: #10b981;
+      color: #050a08;
+      border-color: #d4af37;
+    }
+    .hotspot-pin::after {
+      content: '';
+      position: absolute;
+      inset: -5px;
+      border-radius: 9999px;
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      animation: pingSlow 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+      pointer-events: none;
+    }
+    @keyframes pingSlow {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      100% { transform: scale(1.65); opacity: 0; }
+    }
+
+    /* QR Code Box */
+    #qrcodeBox img, #qrcodeBox canvas {
+      margin: 0 auto;
+      border-radius: 14px;
+      border: 10px solid #ffffff;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #050a08; }
+    ::-webkit-scrollbar-thumb { background: #0f4c35; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #10b981; }
+  </style>
+</head>
+<body class="antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- STICKY TOP NAVIGATION -->
+  <header class="sticky top-0 z-50 backdrop-blur-xl bg-[#050a08]/85 border-b border-emerald-500/20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <a href="#hero-3d" class="flex items-center gap-2.5 group">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0f4c35] to-emerald-500/20 border border-emerald-400/45 flex items-center justify-center text-emerald-300 shadow-lg shadow-emerald-950/60">
+          <i class="fa-solid fa-cube text-base"></i>
+        </div>
+        <div class="leading-tight">
+          <span class="block font-display font-bold text-sm sm:text-base text-white tracking-tight">AI-Rover-3D</span>
+          <span class="block font-mono text-[10px] text-amber-300/95 uppercase tracking-wider" data-ar="جامعة المنوفية الأهلية • Group 4" data-en="Menoufia National Univ • Group 4">جامعة المنوفية الأهلية • Group 4</span>
+        </div>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
+        <a href="#hero-3d" class="hover:text-emerald-400 transition" data-ar="الاستوديو 3D" data-en="3D Studio">الاستوديو 3D</a>
+        <a href="#kpis" class="hover:text-emerald-400 transition" data-ar="المؤشرات" data-en="KPIs">المؤشرات</a>
+        <a href="#architecture" class="hover:text-emerald-400 transition" data-ar="البنية الهندسية" data-en="Architecture">البنية الهندسية</a>
+        <a href="#simulator" class="hover:text-emerald-400 transition" data-ar="محاكي 3D والرادار" data-en="Voxel & Radar">محاكي 3D والرادار</a>
+        <a href="#team" class="hover:text-emerald-400 transition" data-ar="الفريق" data-en="Team">الفريق</a>
+        <a href="#qr-generator" class="hover:text-amber-300 transition" data-ar="QR البوستر" data-en="Poster QR">QR البوستر</a>
+      </nav>
+
+      <button id="langToggle" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 font-semibold text-xs sm:text-sm transition active:scale-95">
+        <i class="fa-solid fa-globe"></i>
+        <span id="langLabel">English</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- 1. ULTRA-PHOTOREALISTIC 3D PBR STUDIO HERO                -->
+  <!-- ========================================================= -->
+  <section id="hero-3d" class="relative w-full h-[86vh] min-h-[620px] max-h-[900px] bg-[#050a08] border-b border-emerald-500/20 overflow-hidden select-none">
+    <!-- Three.js WebGL Canvas -->
+    <canvas id="threeCanvas"></canvas>
+
+    <!-- 3D Projected Component Hotspots Layer -->
+    <div id="hotspotsLayer" class="absolute inset-0 pointer-events-none overflow-hidden z-10"></div>
+
+    <!-- Floating Spec Card when a 3D Hotspot is Clicked -->
+    <div id="hotspotCard" class="hidden absolute top-24 sm:top-28 right-4 sm:right-6 z-30 max-w-xs glass-hud border-amber-400/45 rounded-2xl p-4 shadow-2xl">
+      <div class="flex items-start justify-between gap-2 mb-1.5">
+        <span id="hsBadge" class="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 font-mono text-[10px] font-bold text-amber-300">HARDWARE</span>
+        <button id="btnCloseHotspot" type="button" class="text-slate-400 hover:text-white text-xs px-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <h3 id="hsTitle" class="text-sm font-bold text-white">Component</h3>
+      <p id="hsDesc" class="text-xs text-slate-300 mt-1 leading-relaxed">Specification</p>
+    </div>
+
+    <!-- Top Floating Exhibition Header Overlay -->
+    <div class="pointer-events-none absolute top-3.5 inset-x-3.5 sm:top-5 sm:inset-x-6 flex flex-wrap items-start justify-between gap-3 z-20">
+      <div class="pointer-events-auto glass-hud rounded-2xl px-4 py-2.5 max-w-xl">
+        <div class="flex flex-wrap items-center gap-2 text-[10px] sm:text-[11px] font-mono text-amber-300 mb-0.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span data-ar="معرض المشاريع الهندسية • كلية الهندسة — جامعة المنوفية الأهلية (2024–2025)" data-en="Engineering Project Exhibition • Faculty of Engineering, Menoufia National University (2024–2025)">معرض المشاريع الهندسية • كلية الهندسة — جامعة المنوفية الأهلية (2024–2025)</span>
+        </div>
+        <h1 class="text-sm sm:text-xl font-extrabold text-white leading-snug" data-ar="روبوت 4WD ذاتي القيادة لرسم الخرائط ثلاثية الأبعاد بالذكاء الاصطناعي" data-en="AI-Assisted 3D Mapping & Autonomous Obstacle-Avoidance 4WD Rover">
+          روبوت 4WD ذاتي القيادة لرسم الخرائط ثلاثية الأبعاد بالذكاء الاصطناعي
+        </h1>
+        <p class="text-[11px] font-mono text-emerald-300/90 mt-0.5">
+          Dual-MCU Offline Smart Car (ESP32 Master + Arduino Uno Slave) — Group 4
+        </p>
+      </div>
+
+      <!-- Top-Right Live Telemetry Pill -->
+      <div class="pointer-events-auto hidden md:flex items-center gap-3.5 glass-hud rounded-2xl px-4 py-2.5 font-mono text-xs">
+        <div>
+          <span class="block text-[10px] text-slate-400" data-ar="الحالة" data-en="MODE">الحالة</span>
+          <span id="hudStatus" class="text-emerald-400 font-bold">STAGE 01</span>
+        </div>
+        <div class="h-6 w-px bg-emerald-500/25"></div>
+        <div>
+          <span class="block text-[10px] text-slate-400">UART</span>
+          <span class="text-amber-300 font-bold">3.31V</span>
+        </div>
+        <div class="h-6 w-px bg-emerald-500/25"></div>
+        <div>
+          <span class="block text-[10px] text-slate-400">CAP BANK</span>
+          <span class="text-emerald-300 font-bold">400µF</span>
+        </div>
+        <div class="h-6 w-px bg-emerald-500/25"></div>
+        <div>
+          <span class="block text-[10px] text-slate-400">PAN</span>
+          <span id="hudPan" class="text-cyan-300 font-bold">90°</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Floating Glassmorphism Cinema HUD -->
+    <div class="absolute bottom-3 inset-x-3 sm:bottom-5 sm:inset-x-6 z-20 max-w-6xl mx-auto">
+      <div class="glass-hud rounded-2xl p-3 sm:p-4 space-y-2.5">
+        <!-- Row 1: Stage Caption + Playback + Drive & Hotspots -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            <span id="stagePill" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 font-mono text-[11px] font-bold text-emerald-300 shrink-0">01/05</span>
+            <div class="truncate">
+              <p id="stageTitle" class="text-xs sm:text-sm font-bold text-white truncate">الشاسيه السفلي الأكريليك والمواتير وبطاريات 18650</p>
+              <p id="stageSub" class="text-[11px] text-slate-300 truncate">Laser-Cut Acrylic Lower Deck, 4× TT Geared Motors, Rubber Tires &amp; Dual 18650 Pack</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+            <button id="btnPlayPause" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#041d13] font-bold text-xs transition active:scale-95">
+              <i id="iconPlayPause" class="fa-solid fa-pause"></i>
+              <span id="txtPlayPause" data-ar="إيقاف" data-en="Pause">إيقاف</span>
+            </button>
+            <button id="btnReplay" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-emerald-500/30 text-emerald-300 font-semibold text-xs transition active:scale-95">
+              <i class="fa-solid fa-rotate-right"></i>
+              <span class="hidden sm:inline" data-ar="إعادة" data-en="Replay">إعادة</span>
+            </button>
+            <button id="btnDriveMode" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-300 font-semibold text-xs transition active:scale-95">
+              <i class="fa-solid fa-gauge-high"></i>
+              <span class="hidden sm:inline" data-ar="تشغيل ومسح حي" data-en="Live Drive & Scan">تشغيل ومسح حي</span>
+            </button>
+            <button id="btnHotspots" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-300 font-semibold text-xs transition active:scale-95">
+              <i class="fa-solid fa-crosshairs"></i>
+              <span class="hidden sm:inline" data-ar="نقاط الشرح" data-en="Hotspots">نقاط الشرح</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Row 2: 5-Phase Progress Timeline Bar -->
+        <div class="grid grid-cols-5 gap-1.5">
+          <button data-stage="1" class="stage-btn px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-semibold truncate transition">1. <span data-ar="الشاسيه 4WD" data-en="4WD Base">الشاسيه 4WD</span></button>
+          <button data-stage="2" class="stage-btn px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-semibold truncate transition">2. <span data-ar="L298N + 400µF" data-en="L298N + 400µF">L298N + 400µF</span></button>
+          <button data-stage="3" class="stage-btn px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-semibold truncate transition">3. <span data-ar="Dual-MCU" data-en="Dual-MCU">Dual-MCU</span></button>
+          <button data-stage="4" class="stage-btn px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-semibold truncate transition">4. <span data-ar="الحساسات" data-en="Sensors">الحساسات</span></button>
+          <button data-stage="5" class="stage-btn px-2 py-1.5 rounded-lg border text-[10px] sm:text-xs font-semibold truncate transition">5. <span data-ar="الأسلاك والتشغيل" data-en="Wiring & Live">الأسلاك والتشغيل</span></button>
+        </div>
+
+        <!-- Row 3: Exploded View Slider + Camera Presets -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1.5 border-t border-emerald-500/15">
+          <div class="flex items-center gap-2.5 flex-1 min-w-[190px]">
+            <i class="fa-solid fa-layer-group text-amber-300 text-xs"></i>
+            <span class="text-[11px] font-semibold text-slate-300 whitespace-nowrap" data-ar="تفكيك المجسم:" data-en="Exploded View:">تفكيك المجسم:</span>
+            <input id="explodeSlider" type="range" min="0" max="100" value="0" class="studio-slider flex-1" />
+            <span id="explodeVal" class="font-mono text-[11px] text-emerald-300 w-9 text-center">0%</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button data-cam="cinema" class="cam-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-emerald-400/60 bg-emerald-500/25 text-emerald-200 transition" data-ar="سينمائي" data-en="Cinematic">سينمائي</button>
+            <button data-cam="sensors" class="cam-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-white/10 bg-white/5 text-slate-300 hover:border-emerald-400/40 transition" data-ar="الحساسات" data-en="Sensors">الحساسات</button>
+            <button data-cam="mcu" class="cam-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-white/10 bg-white/5 text-slate-300 hover:border-emerald-400/40 transition" data-ar="اللوحات MCU" data-en="Dual-MCU Deck">اللوحات MCU</button>
+            <button data-cam="underbody" class="cam-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-white/10 bg-white/5 text-slate-300 hover:border-emerald-400/40 transition" data-ar="أسفل الشاسيه" data-en="Underbody">أسفل الشاسيه</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- 2. COMPLETE EXHIBITION PROJECT SHOWCASE                   -->
+  <!-- ========================================================= -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-14 sm:space-y-16">
+
+    <!-- EXHIBITION METADATA BAR -->
+    <section class="glass rounded-2xl p-4 sm:p-5 grid grid-cols-2 lg:grid-cols-4 gap-4 text-xs sm:text-sm">
+      <div>
+        <span class="block font-mono text-[10px] text-amber-300 uppercase" data-ar="البرنامج الأكاديمي" data-en="Academic Program">البرنامج الأكاديمي</span>
+        <span class="font-bold text-white">Computer &amp; Robotics Engineering</span>
+      </div>
+      <div>
+        <span class="block font-mono text-[10px] text-amber-300 uppercase" data-ar="المقرر الدراسي" data-en="Course">المقرر الدراسي</span>
+        <span class="font-bold text-white">Robotics</span>
+      </div>
+      <div>
+        <span class="block font-mono text-[10px] text-amber-300 uppercase" data-ar="المشرف الأكاديمي" data-en="Project Supervisor">المشرف الأكاديمي</span>
+        <span class="font-bold text-emerald-300">Dr. Emad El-Sheikh</span>
+      </div>
+      <div>
+        <span class="block font-mono text-[10px] text-amber-300 uppercase" data-ar="مجال المشروع" data-en="Project Field">مجال المشروع</span>
+        <span class="font-bold text-white">Autonomous Vehicles &amp; AI</span>
+      </div>
+    </section>
+
+    <!-- ANIMATED KPI TELEMETRY CARDS -->
+    <section id="kpis" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+      <div class="glass rounded-2xl p-4 text-center">
+        <i class="fa-solid fa-shield-halved text-emerald-400 text-lg mb-1"></i>
+        <div class="font-mono text-2xl font-extrabold text-white">Zero</div>
+        <div class="text-xs text-slate-300 mt-0.5" data-ar="إعادة تشغيل (4×100µF)" data-en="Brownout Resets">إعادة تشغيل (4×100µF)</div>
+      </div>
+      <div class="glass rounded-2xl p-4 text-center">
+        <i class="fa-solid fa-microchip text-amber-300 text-lg mb-1"></i>
+        <div class="font-mono text-2xl font-extrabold text-white">3.31V</div>
+        <div class="text-xs text-slate-300 mt-0.5" data-ar="مقسم UART آمن" data-en="Safe UART Divider">مقسم UART آمن</div>
+      </div>
+      <div class="glass glass-gold rounded-2xl p-4 text-center">
+        <i class="fa-solid fa-brain text-amber-300 text-lg mb-1"></i>
+        <div class="font-mono text-2xl font-extrabold text-emerald-300">90.03%</div>
+        <div class="text-xs text-slate-300 mt-0.5" data-ar="دقة نموذج UCI MLP" data-en="UCI MLP Accuracy">دقة نموذج UCI MLP</div>
+      </div>
+      <div class="glass rounded-2xl p-4 text-center">
+        <i class="fa-solid fa-bolt text-rose-400 text-lg mb-1"></i>
+        <div class="font-mono text-2xl font-extrabold text-white">80ms</div>
+        <div class="text-xs text-slate-300 mt-0.5" data-ar="توقف طوارئ فوري" data-en="Instant E-Stop">توقف طوارئ فوري</div>
+      </div>
+      <div class="glass rounded-2xl p-4 text-center">
+        <i class="fa-solid fa-satellite-dish text-emerald-400 text-lg mb-1"></i>
+        <div class="font-mono text-2xl font-extrabold text-white">180°</div>
+        <div class="text-xs text-slate-300 mt-0.5" data-ar="مسح Timer1 بلا اهتزاز" data-en="Jitter-Free Scan">مسح Timer1 بلا اهتزاز</div>
+      </div>
+      <div class="glass rounded-2xl p-4 text-center">
+        <i class="fa-solid fa-border-all text-cyan-300 text-lg mb-1"></i>
+        <div class="font-mono text-2xl font-extrabold text-white">90×90</div>
+        <div class="text-xs text-slate-300 mt-0.5" data-ar="شبكة Voxels أوفلاين" data-en="Offline Voxel Grid">شبكة Voxels أوفلاين</div>
+      </div>
+    </section>
+
+    <!-- PROBLEM & OBJECTIVE -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="glass rounded-2xl p-6 space-y-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/35 flex items-center justify-center text-amber-300">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+          </div>
+          <h2 class="text-xl font-bold text-white" data-ar="المشكلة الهندسية" data-en="Problem Statement">المشكلة الهندسية</h2>
+        </div>
+        <p class="text-sm sm:text-base text-slate-300 leading-relaxed" data-ar="تواجه الملاحة الداخلية بدون كاميرات تحديات التكلفة المرتفعة لحساسات LiDAR وخدمات السحابة، وتعارض توقيت المتحكمات، وهبوط جهد 5V عند بدء تشغيل المواتير (Brownouts)، ومخاطر السقوط من حواف الأرضيات." data-en="Camera-free indoor navigation faces LiDAR and cloud costs, MCU timing conflicts, 5V motor-startup brownouts, and unmonitored floor drop-offs.">
+          تواجه الملاحة الداخلية بدون كاميرات تحديات التكلفة المرتفعة لحساسات LiDAR وخدمات السحابة، وتعارض توقيت المتحكمات، وهبوط جهد 5V عند بدء تشغيل المواتير (Brownouts)، ومخاطر السقوط من حواف الأرضيات.
+        </p>
+      </div>
+
+      <div class="glass rounded-2xl p-6 space-y-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center text-emerald-400">
+            <i class="fa-solid fa-bullseye"></i>
+          </div>
+          <h2 class="text-xl font-bold text-white" data-ar="هدف المشروع" data-en="Project Objective">هدف المشروع</h2>
+        </div>
+        <p class="text-sm sm:text-base text-slate-300 leading-relaxed" data-ar="بناء روبوت 4WD يعمل أوفلاين بالكامل بنظام ثنائي المتحكمات (ESP32 + Arduino Uno) لرسم خرائط ثلاثية الأبعاد بالموجات فوق الصوتية، والملاحة الذكية عبر A* + UCI MLP، مع توقف طوارئ فوري خلال 80ms." data-en="Build an offline dual-MCU (ESP32 + Arduino Uno) 4WD rover with ultrasonic 3D mapping, Dynamic A* + APF + UCI MLP navigation, and instant 80ms E-stop protection.">
+          بناء روبوت 4WD يعمل أوفلاين بالكامل بنظام ثنائي المتحكمات (ESP32 + Arduino Uno) لرسم خرائط ثلاثية الأبعاد بالموجات فوق الصوتية، والملاحة الذكية عبر A* + UCI MLP، مع توقف طوارئ فوري خلال 80ms.
+        </p>
+      </div>
+    </section>
+
+    <!-- HARDWARE & SOFTWARE ARCHITECTURE -->
+    <section id="architecture" class="space-y-6">
+      <div>
+        <span class="font-mono text-xs text-amber-300 uppercase tracking-widest" data-ar="التصميم والتنفيذ" data-en="Design & Implementation">التصميم والتنفيذ</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-white mt-1" data-ar="البنية الهندسية للعتاد والبرمجيات" data-en="Hardware & Software Architecture">البنية الهندسية للعتاد والبرمجيات</h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="glass rounded-2xl p-6 space-y-4">
+          <div class="flex items-center gap-3 border-b border-emerald-500/20 pb-3">
+            <i class="fa-solid fa-microchip text-emerald-400 text-lg"></i>
+            <h3 class="text-lg font-bold text-white" data-ar="المكونات المادية (Hardware)" data-en="Hardware Stack">المكونات المادية (Hardware)</h3>
+          </div>
+          <ul class="space-y-3 text-sm text-slate-300">
+            <li class="flex items-start gap-2.5"><i class="fa-solid fa-check text-emerald-400 mt-1"></i><span data-ar="ESP32 Master + Arduino Uno Slave على شاسيه أكريليك 4WD مزدوج الطبقات" data-en="ESP32 Master + Arduino Uno Slave on dual-deck 4WD acrylic chassis">ESP32 Master + Arduino Uno Slave على شاسيه أكريليك 4WD مزدوج الطبقات</span></li>
+            <li class="flex items-start gap-2.5"><i class="fa-solid fa-check text-emerald-400 mt-1"></i><span data-ar="درايفر L298N + بنك مكثفات 4×100µF (400µF) لمنع هبوط الجهد" data-en="L298N H-Bridge + 4×100µF (400µF) decoupling bank for zero brownouts">درايفر L298N + بنك مكثفات 4×100µF (400µF) لمنع هبوط الجهد</span></li>
+            <li class="flex items-start gap-2.5"><i class="fa-solid fa-check text-emerald-400 mt-1"></i><span data-ar="حساسين HC-SR04 (أمامي على سيرفو SG90 بـ Timer1 PWM وخلفي)" data-en="2× HC-SR04 ultrasonic sensors (Timer1 PWM pan servo + rear)">حساسين HC-SR04 (أمامي على سيرفو SG90 بـ Timer1 PWM وخلفي)</span></li>
+            <li class="flex items-start gap-2.5"><i class="fa-solid fa-check text-emerald-400 mt-1"></i><span data-ar="حساسين IR سفليين أماميين للحماية الفورية من الحواف (80ms)" data-en="2× floor-facing IR drop-off sensors for 80ms instant E-stop">حساسين IR سفليين أماميين للحماية الفورية من الحواف (80ms)</span></li>
+            <li class="flex items-start gap-2.5"><i class="fa-solid fa-check text-emerald-400 mt-1"></i><span data-ar="مقسم جهد UART بمقاومات 1kΩ / 2kΩ لضبط الإشارة عند 3.31V" data-en="1kΩ / 2kΩ UART voltage divider regulating 5V logic to 3.31V">مقسم جهد UART بمقاومات 1kΩ / 2kΩ لضبط الإشارة عند 3.31V</span></li>
+          </ul>
+        </div>
+
+        <div class="glass rounded-2xl p-6 space-y-4">
+          <div class="flex items-center gap-3 border-b border-emerald-500/20 pb-3">
+            <i class="fa-solid fa-code text-amber-300 text-lg"></i>
+            <h3 class="text-lg font-bold text-white" data-ar="البرمجيات والذكاء الاصطناعي (Software)" data-en="Software & AI Pipeline">البرمجيات والذكاء الاصطناعي (Software)</h3>
+          </div>
+          <ul class="space-y-3 text-sm text-slate-300">
+            <li class="flex items-start gap-2.5"><i class="fa-solid fa-check text-amber-300 mt-1"></i><span data-ar="نقطة اتصال Wi-Fi محلية أوفلاين SoftAP: AI-Rover-3D" data-en="Offline Wi-Fi SoftAP access point: 'AI-Rover-3D'">نقطة اتصال Wi-Fi محلية أوفلاين SoftAP: AI-Rover-3D</span></li>
+            <li class="flex items-start gap-2.5"><i class="fa-solid fa-check text-amber-300 mt-1"></i><span data-ar="نظام ملفات LittleFS يستضيف تطبيق Three.js 3D Voxels في المتصفح" data-en="LittleFS embedded web server hosting Three.js 3D Voxels app">نظام ملفات LittleFS يستضيف تطبيق Three.js 3D Voxels في المتصفح</span></li>
+            <li class="flex items-start gap-2.5"><i class="fa-solid fa-check text-amber-300 mt-1"></i><span data-ar="شبكة إشغال مكانية 90×90 تتحدث لحظياً مع مسح 180°" data-en="90×90 real-time spatial occupancy grid synchronized with 180° scan">شبكة إشغال مكانية 90×90 تتحدث لحظياً مع مسح 180°</span></li>
+            <li class="flex items-start gap-2.5"><i class="fa-solid fa-check text-amber-300 mt-1"></i><span data-ar="خوارزمية هجينة Dynamic A* + APF + UCI MLP بدقة 90.03%" data-en="Hybrid Dynamic A* + APF + browser-based UCI MLP (90.03% accuracy)">خوارزمية هجينة Dynamic A* + APF + UCI MLP بدقة 90.03%</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE SYNCHRONIZED 3D VOXEL GRID & 180° POLAR RADAR SIMULATOR -->
+    <section id="simulator" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+      <!-- Left: 90x90 Isometric 3D Voxel & A* Path Simulator -->
+      <div class="lg:col-span-6 glass rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="font-mono text-xs text-amber-300 uppercase tracking-widest">LittleFS • Three.js 3D Voxels</span>
+            <h3 class="text-lg sm:text-xl font-bold text-white" data-ar="محاكي خريطة 3D Voxels ومسار A*" data-en="3D Voxel Occupancy & Dynamic A* Path">محاكي خريطة 3D Voxels ومسار A*</h3>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 font-mono text-xs text-emerald-300">90×90 GRID</span>
+        </div>
+        <div class="relative w-full aspect-[16/10] bg-[#040807] rounded-xl border border-emerald-500/20 overflow-hidden">
+          <canvas id="voxelCanvas" class="w-full h-full block"></canvas>
+        </div>
+        <div class="flex flex-wrap justify-between gap-2 font-mono text-[11px] text-slate-400">
+          <span><span class="inline-block w-2 h-2 rounded-sm bg-emerald-400 mx-1"></span>Dynamic A* + APF</span>
+          <span><span class="inline-block w-2 h-2 rounded-sm bg-amber-400 mx-1"></span>Height-Mapped Voxels</span>
+          <span>UCI MLP: 90.03%</span>
+        </div>
+      </div>
+
+      <!-- Right: Synchronized 180° Polar Ultrasonic Radar -->
+      <div class="lg:col-span-6 glass rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="font-mono text-xs text-emerald-400 uppercase tracking-widest" data-ar="متزامن مع سيرفو الروبوت 3D" data-en="Synced with 3D Rover Pan Servo">متزامن مع سيرفو الروبوت 3D</span>
+            <h3 class="text-lg sm:text-xl font-bold text-white" data-ar="رادار المسح القطبي 180°" data-en="180° Polar Ultrasonic Radar">رادار المسح القطبي 180°</h3>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/35 font-mono text-xs text-cyan-300"><span id="radarAngleTxt">90°</span> • <span id="radarDistTxt">142 cm</span></span>
+        </div>
+        <div class="relative w-full aspect-[16/10] bg-[#040807] rounded-xl border border-emerald-500/20 overflow-hidden">
+          <canvas id="radarCanvas" class="w-full h-full block"></canvas>
+        </div>
+        <div class="flex flex-wrap justify-between gap-2 font-mono text-[11px] text-slate-400">
+          <span>Timer1 PWM: Jitter-Free</span>
+          <span>Floor IR E-Stop: 80ms</span>
+          <span class="text-emerald-300">STATUS: CLEAR</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- INNOVATION & APPLICATIONS -->
+    <section class="glass glass-gold rounded-2xl p-6 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+      <div class="space-y-2.5">
+        <span class="font-mono text-xs text-amber-300 uppercase tracking-widest" data-ar="الابتكار وريادة الأعمال" data-en="Innovation & Entrepreneurship">الابتكار وريادة الأعمال</span>
+        <h3 class="text-2xl font-extrabold text-white" data-ar="ابتكار منخفض التكلفة وقابل للتوسع" data-en="Low-Cost Scalable Offline Autonomy">ابتكار منخفض التكلفة وقابل للتوسع</h3>
+        <p class="text-sm text-slate-300 leading-relaxed" data-ar="روبوت أوفلاين مزدوج المتحكمات ببنك مكثفات 400µF وخوارزميات A* + UCI MLP في المتصفح، يقدم منصة قابلة للتوسع للفحص الداخلي واللوجستيات بدون تكلفة LiDAR أو سحابة." data-en="Low-cost offline dual-MCU rover with 400µF decoupling and browser-based A* + UCI MLP—enabling a scalable indoor inspection and warehouse logistics platform without cloud or LiDAR costs.">
+          روبوت أوفلاين مزدوج المتحكمات ببنك مكثفات 400µF وخوارزميات A* + UCI MLP في المتصفح، يقدم منصة قابلة للتوسع للفحص الداخلي واللوجستيات بدون تكلفة LiDAR أو سحابة.
+        </p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="p-4 rounded-xl bg-white/[0.03] border border-emerald-500/20 text-center">
+          <i class="fa-solid fa-map-location-dot text-emerald-400 text-xl mb-2"></i>
+          <div class="text-xs font-bold text-white" data-ar="رسم الخرائط الداخلية" data-en="Indoor Mapping">رسم الخرائط الداخلية</div>
+        </div>
+        <div class="p-4 rounded-xl bg-white/[0.03] border border-emerald-500/20 text-center">
+          <i class="fa-solid fa-warehouse text-amber-300 text-xl mb-2"></i>
+          <div class="text-xs font-bold text-white" data-ar="لوجستيات المستودعات" data-en="Warehouse Logistics">لوجستيات المستودعات</div>
+        </div>
+        <div class="p-4 rounded-xl bg-white/[0.03] border border-emerald-500/20 text-center">
+          <i class="fa-solid fa-magnifying-glass text-cyan-300 text-xl mb-2"></i>
+          <div class="text-xs font-bold text-white" data-ar="الفحص الصناعي" data-en="Site Inspection">الفحص الصناعي</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TEAM & COORDINATOR SECTION -->
+    <section id="team" class="space-y-6">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <span class="font-mono text-xs text-amber-300 uppercase tracking-widest">Group 4 • Faculty of Engineering, Menoufia National University</span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white mt-1" data-ar="فريق العمل والإشراف الأكاديمي" data-en="Project Team & Supervision">فريق العمل والإشراف الأكاديمي</h2>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs font-mono">
+          <span class="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-200"><i class="fa-solid fa-user-tie mx-1"></i>Dr. Emad El-Sheikh</span>
+          <span class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-200"><i class="fa-solid fa-chalkboard-user mx-1"></i>Eng. Amani Ibrahim</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="glass rounded-2xl p-4 flex items-start gap-3">
+          <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center font-mono text-xs font-bold text-emerald-300 shrink-0">01</div>
+          <div>
+            <h3 class="text-sm font-bold text-white">Ahmed Mohamed Abdel-Moneim Mohamed</h3>
+            <p class="font-mono text-xs text-emerald-400 mt-1">ID: 20230033</p>
+          </div>
+        </div>
+
+        <div class="glass glass-gold rounded-2xl p-4 flex items-start gap-3">
+          <div class="w-8 h-8 rounded-lg bg-amber-400 text-[#050a08] flex items-center justify-center font-mono text-xs font-bold shrink-0">02</div>
+          <div>
+            <h3 class="text-sm font-bold text-white">Ahmed Mohamed Ahmed Mohamed Abdel-Salam Marzouk</h3>
+            <p class="font-mono text-xs text-amber-300 mt-1">ID: 20240189 • <span data-ar="منسق الفريق" data-en="Coordinator">منسق الفريق</span></p>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-4 flex items-start gap-3">
+          <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center font-mono text-xs font-bold text-emerald-300 shrink-0">03</div>
+          <div>
+            <h3 class="text-sm font-bold text-white">Abdel-Mohsen Atef Mohamed Sherif</h3>
+            <p class="font-mono text-xs text-emerald-400 mt-1">ID: 20240200</p>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-4 flex items-start gap-3">
+          <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center font-mono text-xs font-bold text-emerald-300 shrink-0">04</div>
+          <div>
+            <h3 class="text-sm font-bold text-white">Hazem Samy Abdel-Fatah Falahil</h3>
+            <p class="font-mono text-xs text-emerald-400 mt-1">ID: 20240449</p>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-4 flex items-start gap-3">
+          <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center font-mono text-xs font-bold text-emerald-300 shrink-0">05</div>
+          <div>
+            <h3 class="text-sm font-bold text-white">Abdel-Rahman Mohamed Abdel-Moneim Rashad El-Nennany</h3>
+            <p class="font-mono text-xs text-emerald-400 mt-1">ID: 20230015</p>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-4 flex items-start gap-3">
+          <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center font-mono text-xs font-bold text-emerald-300 shrink-0">06</div>
+          <div>
+            <h3 class="text-sm font-bold text-white">Mohamed Ali Khalifa El-Sayed</h3>
+            <p class="font-mono text-xs text-emerald-400 mt-1">ID: 20240265</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Coordinator Contact Bar -->
+      <div class="glass rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <i class="fa-solid fa-address-card text-amber-300 text-xl"></i>
+          <div>
+            <p class="text-xs font-mono text-emerald-400 uppercase">Coordinator: Ahmed Mohamed Ahmed Mohamed • TA: Eng. Amani Ibrahim</p>
+            <p class="text-sm text-white font-mono">ahmedgosoxdj@gmail.com • 01004920562</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btnCopyEmail" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-300 text-xs font-semibold transition">
+            <i class="fa-regular fa-copy mx-1"></i><span data-ar="نسخ البريد" data-en="Copy Email">نسخ البريد</span>
+          </button>
+          <a href="tel:01004920562" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#041d13] text-xs font-bold transition">
+            <i class="fa-solid fa-phone mx-1"></i><span data-ar="اتصال" data-en="Call">اتصال</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- HIGH-RESOLUTION EXHIBITION POSTER QR CODE GENERATOR -->
+    <section id="qr-generator" class="glass glass-gold rounded-3xl p-6 sm:p-8">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+        <div class="md:col-span-7 space-y-4">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-xs font-mono">
+            <i class="fa-solid fa-qrcode"></i>
+            <span data-ar="جاهز للطباعة على بوستر المعرض" data-en="Print-Ready Exhibition Poster QR">جاهز للطباعة على بوستر المعرض</span>
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white" data-ar="توليد وتحميل QR Code للبوستر" data-en="Generate & Download Poster QR Code">توليد وتحميل QR Code للبوستر</h2>
+          <p class="text-sm text-slate-300 leading-relaxed" data-ar="ارفع هذا الملف على GitHub Pages أو Netlify أو Vercel، ثم الصق الرابط هنا لتوليد وتحميل صورة QR Code عالية الدقة (PNG) جاهزة للطباعة على البوستر." data-en="Host this single HTML file on GitHub Pages, Netlify, or Vercel, paste your live URL below, and download a framed high-resolution PNG QR code for your poster.">
+            ارفع هذا الملف على GitHub Pages أو Netlify أو Vercel، ثم الصق الرابط هنا لتوليد وتحميل صورة QR Code عالية الدقة (PNG) جاهزة للطباعة على البوستر.
+          </p>
+
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input id="qrUrlInput" type="url" dir="ltr" placeholder="https://your-site.netlify.app/" class="flex-1 px-4 py-2.5 rounded-xl bg-[#050a08] border border-emerald-500/35 text-sm font-mono text-white focus:outline-none focus:border-emerald-400" />
+            <button id="btnUpdateQr" type="button" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#041d13] font-bold text-sm transition active:scale-95 shrink-0" data-ar="تحديث الـ QR" data-en="Update QR">تحديث الـ QR</button>
+          </div>
+
+          <button id="btnDownloadQr" type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#050a08] font-bold text-sm transition active:scale-95">
+            <i class="fa-solid fa-download"></i>
+            <span data-ar="تحميل QR بجودة عالية (PNG)" data-en="Download High-Res QR (PNG)">تحميل QR بجودة عالية (PNG)</span>
+          </button>
+        </div>
+
+        <div class="md:col-span-5 flex flex-col items-center justify-center p-5 rounded-2xl bg-[#050a08]/85 border border-emerald-500/20">
+          <div id="qrcodeBox" class="p-1"></div>
+          <p class="font-mono text-[11px] text-slate-400 mt-3 text-center" data-ar="امسح الكود لتشغيل التركيب 3D وتفاصيل المشروع" data-en="Scan to launch 3D Assembly & Project Details">امسح الكود لتشغيل التركيب 3D وتفاصيل المشروع</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-emerald-500/15 py-6 text-center text-xs text-slate-400 font-mono">
+    Faculty of Engineering, Menoufia National University • AI-Assisted 3D Mapping 4WD Rover (Group 4 • 2024–2025)
+  </footer>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-5 z-50 px-4 py-2.5 rounded-xl bg-emerald-500 text-[#041d13] font-bold text-xs shadow-xl opacity-0 pointer-events-none transition duration-300">
+    Done!
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 3. THREE.JS v0.160.0 ULTRA-PHOTOREALISTIC PBR ENGINE      -->
+  <!-- ========================================================= -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    // ---------------------------------------------------------
+    // Application State
+    // ---------------------------------------------------------
+    let currentLang = 'ar';
+    let isPlaying = true;
+    let activeStage = 1;
+    let stageElapsed = 0;
+    const STAGE_DURATION = 4.2;
+    let explodeFactor = 0;
+    let cameraMode = 'cinema'; // cinema | sensors | mcu | underbody | free
+    let liveDriveMode = false;
+    let showHotspots = true;
+    let panAngleDeg = 90;
+    let panDir = 1;
+
+    const stageMeta = [
+      {
+        arTitle: 'الشاسيه السفلي الأكريليك والمواتير وبطاريات 18650',
+        enTitle: 'Lower Acrylic Deck, 4× TT Motors, Wheels & 18650 Pack',
+        sub: 'Beveled Laser-Cut Glossy Black Acrylic, 4× Yellow TT Motors, Treaded Rubber Tires & Dual 18650 Li-Ion Pack'
+      },
+      {
+        arTitle: 'درايفر L298N وبنك المكثفات 4×100µF والأعمدة النحاسية',
+        enTitle: 'L298N Motor Driver, 4×100µF Cap Bank & Brass Standoffs',
+        sub: 'Anodized Finned Heatsink L298N + 400µF Anti-Brownout Electrolytic Bank + 6× Hex Brass M3 Standoffs'
+      },
+      {
+        arTitle: 'السطح العلوي والمتحكمات الثنائية ESP32 + Arduino Uno',
+        enTitle: 'Upper Deck, Dual-MCU (ESP32 + Uno) & 1k/2k UART Breadboard',
+        sub: 'ESP32 DevKit V1 (Master) + Arduino Uno R3 (Slave) + Solderless Breadboard with 3.31V UART Divider'
+      },
+      {
+        arTitle: 'مصفوفة الحساسات: سيرفو SG90 + HC-SR04 + حساسات IR',
+        enTitle: 'SG90 Pan Servo, Dual HC-SR04 & Dual Floor IR Drop-Off Sensors',
+        sub: '180° Timer1 PWM Pan Ultrasonic Rig + Rear HC-SR04 + 2× Downward Floor IR Cliff Sensors (80ms E-Stop)'
+      },
+      {
+        arTitle: 'ضفيرة أسلاك DuPont ثلاثية الأبعاد والتشغيل الحي',
+        enTitle: '3D DuPont Wiring Harness, Power-Up & Live 180° Scan',
+        sub: '16+ Organic 3D Jumper Wires • SoftAP AI-Rover-3D Active • Live Volumetric Ultrasonic Cone & Rolling Wheels'
+      }
+    ];
+
+    // ---------------------------------------------------------
+    // High-Resolution Procedural PBR Textures
+    // ---------------------------------------------------------
+    function makeTireBumpTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#202020';
+      ctx.fillRect(0, 0, 512, 256);
+      // Chevron rubber tread blocks
+      ctx.fillStyle = '#e5e5e5';
+      for (let x = 0; x < 512; x += 28) {
+        ctx.fillRect(x, 12, 16, 94);
+        ctx.fillRect(x + 14, 150, 16, 94);
+        ctx.fillRect(x + 7, 114, 12, 28);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 1);
+      return tex;
+    }
+
+    function makeFloorRoughnessTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#484848';
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.strokeStyle = '#909090';
+      ctx.lineWidth = 2;
+      for (let i = 0; i <= 512; i += 64) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(14, 14);
+      return tex;
+    }
+
+    function makeContactShadowTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(128, 128, 22, 128, 128, 124);
+      g.addColorStop(0, 'rgba(0,0,0,0.88)');
+      g.addColorStop(0.55, 'rgba(0,0,0,0.45)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeArduinoSilkscreen() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 384;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#006d77';
+      ctx.fillRect(0, 0, 512, 384);
+      // Subtle copper traces
+      ctx.strokeStyle = '#0a8792';
+      ctx.lineWidth = 2;
+      for (let i = 40; i < 470; i += 22) {
+        ctx.beginPath(); ctx.moveTo(i, 36); ctx.lineTo(i - 18, 190); ctx.stroke();
+      }
+      ctx.strokeStyle = '#e2f1f2';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(10, 10, 492, 364);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 28px monospace';
+      ctx.fillText('ARDUINO UNO', 135, 118);
+      ctx.font = 'bold 14px monospace';
+      ctx.fillText('DIGITAL (PWM~)  D0 - D13', 95, 42);
+      ctx.fillText('POWER           ANALOG IN A0-A5', 90, 355);
+      ctx.fillText('R3 SLAVE', 210, 145);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function makeEspShieldTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 256, 256);
+      g.addColorStop(0, '#d1d5db');
+      g.addColorStop(0.5, '#9ca3af');
+      g.addColorStop(1, '#e5e7eb');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = '#6b7280';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(10, 10, 236, 236);
+      ctx.fillStyle = '#1f2937';
+      ctx.font = 'bold 24px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('ESP-WROOM-32', 128, 118);
+      ctx.font = 'bold 16px monospace';
+      ctx.fillText('Wi-Fi + BT', 128, 150);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function makeBreadboardTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 320;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(0, 0, 512, 320);
+      // Power rails
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(16, 18, 480, 5); ctx.fillRect(16, 296, 480, 5);
+      ctx.fillStyle = '#2563eb'; ctx.fillRect(16, 36, 480, 5); ctx.fillRect(16, 278, 480, 5);
+      // Center trough
+      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(0, 152, 512, 16);
+      // Socket grid
+      ctx.fillStyle = '#1e293b';
+      for (let x = 24; x < 490; x += 16) {
+        for (let r = 0; r < 5; r++) {
+          ctx.fillRect(x, 60 + r * 16, 7, 7);
+          ctx.fillRect(x, 182 + r * 16, 7, 7);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function makeBatteryLabelTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(0, 0, 256, 128);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 24px monospace';
+      ctx.fillText('INR 18650  3.7V', 20, 62);
+      ctx.font = '14px monospace';
+      ctx.fillText('LI-ION 2600mAh  HIGH DRAIN', 20, 92);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function makeAcousticMeshTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < 128; i += 9) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 128); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(128, i); ctx.stroke();
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeCapTopTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#d1d5db';
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.strokeStyle = '#6b7280';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(22, 22); ctx.lineTo(106, 106);
+      ctx.moveTo(106, 22); ctx.lineTo(22, 106);
+      ctx.stroke();
+      return new THREE.CanvasTexture(c);
+    }
+
+    // ---------------------------------------------------------
+    // Renderer, Scene, RoomEnvironment & 3-Point Studio Lighting
+    // ---------------------------------------------------------
+    const canvas = document.getElementById('threeCanvas');
+    const heroEl = document.getElementById('hero-3d');
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(heroEl.clientWidth, heroEl.clientHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#050a08');
+    scene.fog = new THREE.FogExp2('#050a08', 0.045);
+
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmremGenerator.dispose();
+
+    const camera = new THREE.PerspectiveCamera(40, heroEl.clientWidth / heroEl.clientHeight, 0.1, 100);
+    camera.position.set(5.4, 3.4, 5.5);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.055;
+    controls.maxPolarAngle = Math.PI / 2 - 0.03;
+    controls.minDistance = 2.4;
+    controls.maxDistance = 12.5;
+    controls.target.set(0, 0.85, 0);
+
+    controls.addEventListener('start', () => {
+      if (cameraMode !== 'free') setCameraMode('free');
+    });
+
+    // 3-Point Studio Lighting
+    const keyLight = new THREE.DirectionalLight(0xfff5e4, 2.1);
+    keyLight.position.set(5.5, 9.0, 5.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 22;
+    keyLight.shadow.camera.left = -5.5;
+    keyLight.shadow.camera.right = 5.5;
+    keyLight.shadow.camera.top = 5.5;
+    keyLight.shadow.camera.bottom = -5.5;
+    keyLight.shadow.bias = -0.0004;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.SpotLight(0x10b981, 4.5, 22, Math.PI / 4, 0.55);
+    rimLight.position.set(-6.0, 5.2, -5.5);
+    scene.add(rimLight);
+
+    const fillLight = new THREE.PointLight(0xd4af37, 1.4, 16);
+    fillLight.position.set(5.0, 2.4, -4.5);
+    scene.add(fillLight);
+
+    // Reflective Dark Cyclorama Studio Floor + Contact AO Shadow
+    const floorMat = new THREE.MeshPhysicalMaterial({
+      color: 0x070d0b,
+      roughness: 0.34,
+      roughnessMap: makeFloorRoughnessTexture(),
+      metalness: 0.35,
+      clearcoat: 0.45,
+      clearcoatRoughness: 0.25
+    });
+    const studioFloor = new THREE.Mesh(new THREE.CircleGeometry(22, 64), floorMat);
+    studioFloor.rotation.x = -Math.PI / 2;
+    studioFloor.receiveShadow = true;
+    scene.add(studioFloor);
+
+    const contactShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.4, 5.2),
+      new THREE.MeshBasicMaterial({ map: makeContactShadowTexture(), transparent: true, depthWrite: false, opacity: 0.9 })
+    );
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.y = 0.005;
+    scene.add(contactShadow);
+
+    // ---------------------------------------------------------
+    // Shared Studio PBR Materials
+    // ---------------------------------------------------------
+    const matAcrylic = new THREE.MeshPhysicalMaterial({
+      color: 0x080b0f,
+      roughness: 0.12,
+      metalness: 0.1,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06
+    });
+    const matBrass = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.92, roughness: 0.2 });
+    const matSteel = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.95, roughness: 0.16 });
+    const matYellowABS = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, roughness: 0.28, metalness: 0.02, clearcoat: 0.35 });
+    const tireBump = makeTireBumpTexture();
+    const matRubber = new THREE.MeshStandardMaterial({
+      color: 0x16181c,
+      bumpMap: tireBump,
+      bumpScale: 0.055,
+      roughness: 0.88,
+      metalness: 0.04
+    });
+    const matMatteBlack = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.72, metalness: 0.1 });
+    const matRedPCB = new THREE.MeshPhysicalMaterial({ color: 0x991b1b, roughness: 0.3, metalness: 0.15, clearcoat: 0.4 });
+    const matAnodized = new THREE.MeshStandardMaterial({ color: 0x181c22, metalness: 0.85, roughness: 0.28 });
+    const matBlueTerminal = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.38 });
+
+    // Helper: Laser-Cut Curved 4WD Acrylic Deck via Beveled ExtrudeGeometry
+    function createAcrylicDeckGeometry(w = 2.15, l = 3.15, thickness = 0.06) {
+      const hw = w / 2, hl = l / 2, r = 0.28;
+      const shape = new THREE.Shape();
+      shape.moveTo(-hw + r, -hl);
+      shape.lineTo(hw - r, -hl);
+      shape.quadraticCurveTo(hw, -hl, hw, -hl + r);
+      shape.lineTo(hw, hl - r);
+      shape.quadraticCurveTo(hw, hl, hw - r, hl);
+      shape.lineTo(-hw + r, hl);
+      shape.quadraticCurveTo(-hw, hl, -hw, hl - r);
+      shape.lineTo(-hw, -hl + r);
+      shape.quadraticCurveTo(-hw, -hl, -hw + r, -hl);
+
+      // Cutout wire-routing slots
+      const slot = new THREE.Path();
+      slot.moveTo(-0.32, -0.12); slot.lineTo(0.32, -0.12);
+      slot.lineTo(0.32, 0.12); slot.lineTo(-0.32, 0.12);
+      shape.holes.push(slot);
+
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: thickness,
+        bevelEnabled: true,
+        bevelThickness: 0.012,
+        bevelSize: 0.012,
+        bevelSegments: 3
+      });
+      geo.rotateX(Math.PI / 2);
+      return geo;
+    }
+
+    // ---------------------------------------------------------
+    // Build Hyper-Detailed 4WD Rover (5 Assembly Phases)
+    // ---------------------------------------------------------
+    const roverRoot = new THREE.Group();
+    scene.add(roverRoot);
+
+    const stageGroups = {
+      1: new THREE.Group(),
+      2: new THREE.Group(),
+      3: new THREE.Group(),
+      4: new THREE.Group(),
+      5: new THREE.Group()
+    };
+    Object.values(stageGroups).forEach(g => roverRoot.add(g));
+
+    const wheelMeshes = [];
+    const glowingLeds = [];
+    let panServoHead = null;
+    let scanConeMesh = null;
+
+    // --- PHASE 1: Lower Acrylic Deck, 4× TT Motors, Rubber Wheels & Dual 18650 Pack ---
+    (function buildPhase1() {
+      const g = stageGroups[1];
+
+      const lowerDeck = new THREE.Mesh(createAcrylicDeckGeometry(2.12, 3.16, 0.06), matAcrylic);
+      lowerDeck.position.set(0, 0.65, 0);
+      lowerDeck.castShadow = true;
+      lowerDeck.receiveShadow = true;
+      g.add(lowerDeck);
+
+      // 4× TT Motors + 6-Spoke Yellow Wheels with Treaded Rubber Tires
+      const wheelCoords = [
+        [-1.24, 0.56, 0.94],
+        [1.24, 0.56, 0.94],
+        [-1.24, 0.56, -0.94],
+        [1.24, 0.56, -0.94]
+      ];
+      wheelCoords.forEach(([x, y, z]) => {
+        const side = Math.sign(x);
+        // Yellow TT Gearbox
+        const gearbox = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.27, 0.64), matYellowABS);
+        gearbox.position.set(x - side * 0.38, y - 0.03, z);
+        gearbox.castShadow = true;
+        g.add(gearbox);
+
+        // Brushed-Steel DC Motor Cylinder
+        const motorCan = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.34, 18), matSteel);
+        motorCan.rotation.x = Math.PI / 2;
+        motorCan.position.set(x - side * 0.38, y - 0.03, z - Math.sign(z) * 0.44);
+        g.add(motorCan);
+
+        // White POM Axle
+        const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.24, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }));
+        axle.rotation.z = Math.PI / 2;
+        axle.position.set(x - side * 0.14, y, z);
+        g.add(axle);
+
+        // Wheel Group
+        const wGroup = new THREE.Group();
+        wGroup.position.set(x, y, z);
+
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.34, 36), matRubber);
+        tire.rotation.z = Math.PI / 2;
+        tire.castShadow = true;
+        wGroup.add(tire);
+
+        const rimOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.355, 24), matYellowABS);
+        rimOuter.rotation.z = Math.PI / 2;
+        wGroup.add(rimOuter);
+
+        // 6-Spoke Pattern
+        for (let s = 0; s < 6; s++) {
+          const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.375, 0.055, 0.66), matYellowABS);
+          spoke.rotation.x = (s * Math.PI) / 6;
+          wGroup.add(spoke);
+        }
+
+        // Recessed Hubcap & Center Axle Screw
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.38, 16), matYellowABS);
+        hub.rotation.z = Math.PI / 2;
+        wGroup.add(hub);
+        const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.40, 10), matSteel);
+        screw.rotation.z = Math.PI / 2;
+        wGroup.add(screw);
+
+        wheelMeshes.push(wGroup);
+        g.add(wGroup);
+      });
+
+      // Dual 18650 Li-Ion Battery Pack on Lower Deck
+      const sled = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.22, 0.96), matMatteBlack);
+      sled.position.set(0, 0.77, -0.82);
+      sled.castShadow = true;
+      g.add(sled);
+
+      const battMat = new THREE.MeshPhysicalMaterial({ map: makeBatteryLabelTexture(), roughness: 0.22, clearcoat: 0.7 });
+      [-0.17, 0.17].forEach(bx => {
+        const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.86, 22), battMat);
+        cell.rotation.x = Math.PI / 2;
+        cell.position.set(bx, 0.86, -0.82);
+        cell.castShadow = true;
+        g.add(cell);
+
+        const posCap = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 14), matSteel);
+        posCap.rotation.x = Math.PI / 2;
+        posCap.position.set(bx, 0.86, -0.38);
+        g.add(posCap);
+      });
+    })();
+
+    // --- PHASE 2: L298N Motor Driver, 4×100µF Cap Bank & 6 Brass Standoffs ---
+    (function buildPhase2() {
+      const g = stageGroups[2];
+
+      // 6 Hexagonal Brass M3 Standoffs
+      [[-0.84, 1.18], [0.84, 1.18], [-0.88, 0.0], [0.88, 0.0], [-0.84, -1.18], [0.84, -1.18]].forEach(([sx, sz]) => {
+        const standoff = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.66, 6), matBrass);
+        standoff.position.set(sx, 0.99, sz);
+        standoff.castShadow = true;
+        g.add(standoff);
+      });
+
+      // L298N Glossy Red PCB
+      const l298 = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.055, 0.78), matRedPCB);
+      l298.position.set(-0.34, 0.70, 0.42);
+      l298.castShadow = true;
+      g.add(l298);
+
+      // Multi-Fin Anodized Black Aluminum Heatsink
+      const hsCore = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.36, 0.12), matAnodized);
+      hsCore.position.set(-0.34, 0.90, 0.22);
+      hsCore.castShadow = true;
+      g.add(hsCore);
+      for (let f = -3; f <= 3; f++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.36, 0.24), matAnodized);
+        fin.position.set(-0.34 + f * 0.072, 0.90, 0.22);
+        g.add(fin);
+      }
+
+      // Blue Screw Terminals with Slotted Brass Screws
+      [[-0.64, 0.44], [-0.04, 0.44]].forEach(([tx, tz]) => {
+        const term = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.34), matBlueTerminal);
+        term.position.set(tx, 0.79, tz);
+        g.add(term);
+        [-0.08, 0.08].forEach(oz => {
+          const bScrew = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.03, 12), matBrass);
+          bScrew.position.set(tx, 0.865, tz + oz);
+          g.add(bScrew);
+        });
+      });
+
+      // Glowing Red SMD Power LED
+      const l298Led = new THREE.Mesh(
+        new THREE.SphereGeometry(0.032, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 2.5 })
+      );
+      l298Led.position.set(-0.48, 0.75, 0.68);
+      glowingLeds.push(l298Led);
+      g.add(l298Led);
+
+      // Signature 4×100µF Decoupling Capacitor Bank (400µF)
+      const capCarrier = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.045, 0.38), new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.4 }));
+      capCarrier.position.set(0.54, 0.69, 0.45);
+      g.add(capCarrier);
+
+      const capBodyMat = new THREE.MeshPhysicalMaterial({ color: 0x0f172a, roughness: 0.22, clearcoat: 0.8 });
+      const capTopMat = new THREE.MeshStandardMaterial({ map: makeCapTopTexture(), metalness: 0.9, roughness: 0.2 });
+      const stripeMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.4 });
+
+      for (let i = 0; i < 4; i++) {
+        const cx = 0.24 + i * 0.20;
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.074, 0.28, 22), capBodyMat);
+        cap.position.set(cx, 0.86, 0.45);
+        cap.castShadow = true;
+        g.add(cap);
+
+        const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.015, 22), capTopMat);
+        capTop.position.set(cx, 1.005, 0.45);
+        g.add(capTop);
+
+        const negStripe = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.26, 0.02), stripeMat);
+        negStripe.position.set(cx, 0.86, 0.52);
+        g.add(negStripe);
+      }
+    })();
+
+    // --- PHASE 3: Upper Acrylic Deck, Arduino Uno R3, ESP32 DevKit V1 & Breadboard ---
+    (function buildPhase3() {
+      const g = stageGroups[3];
+
+      const upperDeck = new THREE.Mesh(createAcrylicDeckGeometry(2.08, 3.02, 0.06), matAcrylic);
+      upperDeck.position.set(0, 1.35, 0);
+      upperDeck.castShadow = true;
+      upperDeck.receiveShadow = true;
+      g.add(upperDeck);
+
+      // 6 Stainless Steel Phillips-Head Screws
+      [[-0.84, 1.18], [0.84, 1.18], [-0.88, 0.0], [0.88, 0.0], [-0.84, -1.18], [0.84, -1.18]].forEach(([sx, sz]) => {
+        const head = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.025, 14), matSteel);
+        head.position.set(sx, 1.375, sz);
+        g.add(head);
+      });
+
+      // Arduino Uno R3 (Slave MCU)
+      const unoMat = new THREE.MeshPhysicalMaterial({ map: makeArduinoSilkscreen(), roughness: 0.32, clearcoat: 0.35 });
+      const uno = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.055, 1.18), unoMat);
+      uno.position.set(0.52, 1.40, -0.38);
+      uno.castShadow = true;
+      g.add(uno);
+
+      // Black Female Pin Header Strips on Uno
+      const h1 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 0.92), matMatteBlack);
+      h1.position.set(0.16, 1.48, -0.34);
+      const h2 = h1.clone(); h2.position.set(0.88, 1.48, -0.34);
+      g.add(h1, h2);
+
+      // ATmega328P DIP-28 IC
+      const atmega = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.56), matMatteBlack);
+      atmega.position.set(0.62, 1.45, -0.26);
+      g.add(atmega);
+
+      // Silver USB Type-B & Black DC Barrel Jack
+      const usbB = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.19, 0.28), matSteel);
+      usbB.position.set(0.32, 1.52, -0.88);
+      const dcJack = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.24), matMatteBlack);
+      dcJack.position.set(0.76, 1.51, -0.88);
+      g.add(usbB, dcJack);
+
+      // Blinking Green ON + Amber TX LEDs
+      const unoOn = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 2.6 }));
+      unoOn.position.set(0.35, 1.45, -0.18);
+      const unoTx = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 10), new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 2.2 }));
+      unoTx.position.set(0.35, 1.45, -0.28);
+      glowingLeds.push(unoOn, unoTx);
+      g.add(unoOn, unoTx);
+
+      // ESP32 DevKit V1 (Master MCU)
+      const esp = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.055, 1.08), matMatteBlack);
+      esp.position.set(-0.56, 1.40, -0.38);
+      esp.castShadow = true;
+      g.add(esp);
+
+      // Brushed-Aluminum ESP-WROOM-32 RF Shield
+      const rfShield = new THREE.Mesh(
+        new THREE.BoxGeometry(0.36, 0.08, 0.42),
+        new THREE.MeshStandardMaterial({ map: makeEspShieldTexture(), metalness: 0.88, roughness: 0.24 })
+      );
+      rfShield.position.set(-0.56, 1.46, -0.22);
+      g.add(rfShield);
+
+      // Gold PCB Antenna & Silver Micro-USB
+      const antenna = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.015, 0.12), matBrass);
+      antenna.position.set(-0.56, 1.432, 0.08);
+      const microUsb = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 0.12), matSteel);
+      microUsb.position.set(-0.56, 1.45, -0.88);
+      g.add(antenna, microUsb);
+
+      // Pulsing Blue SoftAP Wi-Fi LED
+      const espLed = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 3.0 }));
+      espLed.position.set(-0.44, 1.45, -0.74);
+      glowingLeds.push(espLed);
+      g.add(espLed);
+
+      // Half-Size Solderless Breadboard + 1kΩ / 2kΩ UART Divider
+      const bb = new THREE.Mesh(
+        new THREE.BoxGeometry(1.22, 0.14, 0.72),
+        new THREE.MeshStandardMaterial({ map: makeBreadboardTexture(), roughness: 0.42 })
+      );
+      bb.position.set(0, 1.43, 0.58);
+      bb.castShadow = true;
+      g.add(bb);
+
+      // Axial Resistors (1kΩ & 2kΩ) with Color Bands
+      const resBodyMat = new THREE.MeshStandardMaterial({ color: 0xd9b98b, roughness: 0.4 });
+      [[-0.18, 0x7c2d12], [0.18, 0xdc2626]].forEach(([rx, bandColor]) => {
+        const res = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.20, 12), resBodyMat);
+        res.rotation.z = Math.PI / 2;
+        res.position.set(rx, 1.525, 0.54);
+        g.add(res);
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.03, 12), new THREE.MeshStandardMaterial({ color: bandColor }));
+        band.rotation.z = Math.PI / 2;
+        band.position.set(rx - 0.04, 1.525, 0.54);
+        g.add(band);
+      });
+    })();
+
+    // --- PHASE 4: SG90 Pan Servo, Dual HC-SR04 Ultrasonic & Dual Floor IR ---
+    (function buildPhase4() {
+      const g = stageGroups[4];
+      const meshTex = makeAcousticMeshTexture();
+
+      function createHCSR04() {
+        const unit = new THREE.Group();
+        const pcb = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.34, 0.048), new THREE.MeshPhysicalMaterial({ color: 0x0284c7, roughness: 0.32, clearcoat: 0.35 }));
+        unit.add(pcb);
+
+        const grilleMat = new THREE.MeshStandardMaterial({ map: meshTex, roughness: 0.45, metalness: 0.55 });
+        [-0.22, 0.22].forEach(bx => {
+          const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.132, 0.132, 0.19, 26), matSteel);
+          barrel.rotation.x = Math.PI / 2;
+          barrel.position.set(bx, 0, 0.11);
+          unit.add(barrel);
+
+          const grille = new THREE.Mesh(new THREE.CircleGeometry(0.118, 22), grilleMat);
+          grille.position.set(bx, 0, 0.207);
+          unit.add(grille);
+        });
+
+        // 4.000MHz Metal Crystal
+        const xtal = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.05), matSteel);
+        xtal.position.set(0, 0.12, 0.04);
+        unit.add(xtal);
+        return unit;
+      }
+
+      // Translucent Blue SG90 Micro-Servo
+      const sg90Mat = new THREE.MeshPhysicalMaterial({ color: 0x2563eb, roughness: 0.2, transmission: 0.45, transparent: true, opacity: 0.9 });
+      const servoBody = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.34, 0.42), sg90Mat);
+      servoBody.position.set(0, 1.53, 1.26);
+      servoBody.castShadow = true;
+      g.add(servoBody);
+
+      // Rotating Pan Head + Front HC-SR04
+      panServoHead = new THREE.Group();
+      panServoHead.position.set(0, 1.77, 1.28);
+      const horn = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.12), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 }));
+      panServoHead.add(horn);
+
+      const frontSonar = createHCSR04();
+      frontSonar.position.set(0, 0.16, 0.05);
+      panServoHead.add(frontSonar);
+      g.add(panServoHead);
+
+      // Rear Acrylic Mount + Second HC-SR04
+      const rearMount = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.48, 0.06), matAcrylic);
+      rearMount.position.set(0, 1.61, -1.32);
+      g.add(rearMount);
+      const rearSonar = createHCSR04();
+      rearSonar.rotation.y = Math.PI;
+      rearSonar.position.set(0, 1.88, -1.36);
+      g.add(rearSonar);
+
+      // 2× Front Floor-Facing IR Drop-Off Sensors
+      [-0.68, 0.68].forEach(ix => {
+        const irPcb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.045, 0.36), new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.35 }));
+        irPcb.position.set(ix, 0.56, 1.52);
+        g.add(irPcb);
+
+        // Blue Trimmer Potentiometer
+        const pot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.11), matBlueTerminal);
+        pot.position.set(ix, 0.62, 1.46);
+        g.add(pot);
+
+        // Glowing Green Status LED
+        const irLed = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 10), new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 2.4 }));
+        irLed.position.set(ix, 0.60, 1.62);
+        glowingLeds.push(irLed);
+        g.add(irLed);
+      });
+    })();
+
+    // --- PHASE 5: 16+ Organic 3D DuPont Wires & Volumetric Ultrasonic Scan Cone ---
+    (function buildPhase5() {
+      const g = stageGroups[5];
+
+      function addDuPontWire(points, colorHex) {
+        const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+        const tube = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 24, 0.016, 8, false),
+          new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.42 })
+        );
+        g.add(tube);
+
+        // Black DuPont Plastic Connectors at both ends
+        [points[0], points[points.length - 1]].forEach(pt => {
+          const dupont = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.09, 0.045), matMatteBlack);
+          dupont.position.set(pt[0], pt[1] + 0.02, pt[2]);
+          g.add(dupont);
+        });
+      }
+
+      const wires = [
+        { pts: [[-0.32, 1.44, -0.18], [-0.25, 1.78, 0.22], [-0.18, 1.50, 0.50]], col: 0xfacc15 },
+        { pts: [[-0.32, 1.44, -0.28], [-0.12, 1.82, 0.18], [0.18, 1.50, 0.50]], col: 0x10b981 },
+        { pts: [[-0.32, 1.44, -0.38], [-0.20, 1.72, 0.12], [-0.28, 1.50, 0.54]], col: 0xef4444 },
+        { pts: [[-0.32, 1.44, -0.48], [-0.36, 1.68, 0.08], [-0.38, 1.50, 0.58]], col: 0x1e293b },
+        { pts: [[0.18, 1.48, -0.15], [0.15, 1.76, 0.22], [0.22, 1.50, 0.52]], col: 0x3b82f6 },
+        { pts: [[0.18, 1.48, -0.25], [0.28, 1.80, 0.20], [0.32, 1.50, 0.55]], col: 0xf97316 },
+        { pts: [[0.18, 1.48, -0.35], [0.38, 1.74, 0.15], [0.42, 1.50, 0.60]], col: 0x22c55e },
+        { pts: [[0.18, 1.48, -0.45], [0.48, 1.70, 0.12], [0.48, 1.50, 0.65]], col: 0xf8fafc },
+        { pts: [[0.86, 1.48, -0.20], [0.95, 1.62, 0.25], [0.55, 0.85, 0.45]], col: 0xef4444 },
+        { pts: [[0.86, 1.48, -0.32], [0.98, 1.58, 0.20], [0.35, 0.85, 0.45]], col: 0x1e293b },
+        { pts: [[-0.08, 1.50, 0.82], [-0.10, 1.68, 1.05], [-0.04, 1.65, 1.24]], col: 0xf97316 },
+        { pts: [[0.08, 1.50, 0.82], [0.10, 1.66, 1.05], [0.04, 1.65, 1.24]], col: 0xfacc15 },
+        { pts: [[-0.45, 1.50, 0.78], [-0.66, 1.22, 1.18], [-0.66, 0.62, 1.48]], col: 0x10b981 },
+        { pts: [[0.45, 1.50, 0.78], [0.66, 1.22, 1.18], [0.66, 0.62, 1.48]], col: 0x3b82f6 },
+        { pts: [[-0.42, 1.44, -0.78], [-0.24, 1.68, -1.08], [-0.06, 1.75, -1.32]], col: 0xfacc15 },
+        { pts: [[0.42, 1.48, -0.78], [0.24, 1.68, -1.08], [0.06, 1.75, -1.32]], col: 0x10b981 }
+      ];
+      wires.forEach(w => addDuPontWire(w.pts, w.col));
+
+      // Volumetric Emerald/Cyan 180° Ultrasonic Scanning Beam Cone
+      const coneGeo = new THREE.ConeGeometry(1.25, 3.8, 32, 1, true);
+      coneGeo.translate(0, -1.9, 0);
+      coneGeo.rotateX(-Math.PI / 2);
+      const coneMat = new THREE.MeshBasicMaterial({
+        color: 0x10b981,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      scanConeMesh = new THREE.Mesh(coneGeo, coneMat);
+      scanConeMesh.position.set(0, 0.16, 0.24);
+      panServoHead.add(scanConeMesh);
+    })();
+
+    // ---------------------------------------------------------
+    // Interactive 3D Component Hotspots
+    // ---------------------------------------------------------
+    const hotspotsData = [
+      { id: '1', pos: new THREE.Vector3(-0.56, 1.56, -0.35), badge: 'MASTER MCU', arTitle: 'ESP32 DevKit V1', enTitle: 'ESP32 DevKit V1 (Master)', arDesc: 'يبث شبكة SoftAP AI-Rover-3D ويستضيف واجهة Three.js 3D Voxels عبر LittleFS.', enDesc: 'Hosts offline SoftAP "AI-Rover-3D" and LittleFS Three.js 3D voxel mapping web UI.' },
+      { id: '2', pos: new THREE.Vector3(0.52, 1.56, -0.35), badge: 'SLAVE MCU', arTitle: 'Arduino Uno R3', enTitle: 'Arduino Uno R3 (Slave)', arDesc: 'يتحكم في المواتير والحساسات بتوقيت Timer1 PWM دقيق بدون أي اهتزاز.', enDesc: 'Dedicated real-time actuator & Timer1 PWM pan servo controller.' },
+      { id: '3', pos: new THREE.Vector3(0.54, 1.02, 0.45), badge: 'POWER STABILITY', arTitle: 'بنك مكثفات 4×100µF', enTitle: '4×100µF Decoupling Bank', arDesc: '400µF يمنع هبوط الجهد (Brownout Resets = 0) عند بدء تشغيل مواتير 4WD.', enDesc: '400µF electrolytic bank eliminates 5V motor-startup brownout resets.' },
+      { id: '4', pos: new THREE.Vector3(-0.34, 1.05, 0.35), badge: 'MOTOR DRIVER', arTitle: 'درايفر L298N', enTitle: 'L298N Dual H-Bridge', arDesc: 'يقود 4 مواتير TT Gear بكفاءة مع مشتت حراري من الألومنيوم المؤكسد.', enDesc: 'Drives 4× TT geared motors with anodized finned aluminum heatsink.' },
+      { id: '5', pos: new THREE.Vector3(0.0, 2.02, 1.32), badge: '3D MAPPING', arTitle: 'حساس HC-SR04 + سيرفو SG90', enTitle: 'HC-SR04 + SG90 Pan Rig', arDesc: 'مسح بالموجات فوق الصوتية بزاوية 180° لرسم خريطة 90×90 ثلاثية الأبعاد.', enDesc: 'Jitter-free 180° ultrasonic sweep building the 90×90 3D voxel grid.' },
+      { id: '6', pos: new THREE.Vector3(0.68, 0.65, 1.54), badge: '80ms E-STOP', arTitle: 'حساسات الحواف 2× Floor IR', enTitle: '2× Floor IR Drop-Off Sensors', arDesc: 'تكتشف حواف الأرضيات والسلالم وتفعل التوقف الفوري خلال 80ms.', enDesc: 'Downward cliff-detection sensors triggering instant 80ms hardware E-stop.' }
+    ];
+
+    const hotspotsLayer = document.getElementById('hotspotsLayer');
+    const hotspotPins = hotspotsData.map(hs => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hotspot-pin pointer-events-auto';
+      btn.textContent = hs.id;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        document.querySelectorAll('.hotspot-pin').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('hsBadge').textContent = hs.badge;
+        document.getElementById('hsTitle').textContent = currentLang === 'ar' ? hs.arTitle : hs.enTitle;
+        document.getElementById('hsDesc').textContent = currentLang === 'ar' ? hs.arDesc : hs.enDesc;
+        document.getElementById('hotspotCard').classList.remove('hidden');
+      });
+      hotspotsLayer.appendChild(btn);
+      return { data: hs, el: btn };
+    });
+
+    document.getElementById('btnCloseHotspot').addEventListener('click', () => {
+      document.getElementById('hotspotCard').classList.add('hidden');
+      document.querySelectorAll('.hotspot-pin').forEach(p => p.classList.remove('active'));
+    });
+
+    function updateHotspots() {
+      const w = heroEl.clientWidth;
+      const h = heroEl.clientHeight;
+      hotspotPins.forEach(({ data, el }) => {
+        if (!showHotspots || activeStage < 3) {
+          el.style.display = 'none';
+          return;
+        }
+        const v = data.pos.clone();
+        v.project(camera);
+        if (v.z > 1) {
+          el.style.display = 'none';
+          return;
+        }
+        el.style.display = 'flex';
+        el.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+        el.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+      });
+    }
+
+    // ---------------------------------------------------------
+    // HUD Controls & Stage Choreography
+    // ---------------------------------------------------------
+    function setStage(stageNum, resetTimer = true) {
+      activeStage = stageNum;
+      if (resetTimer) stageElapsed = 0;
+
+      const meta = stageMeta[stageNum - 1];
+      document.getElementById('stagePill').textContent = `0${stageNum}/05`;
+      document.getElementById('stageTitle').textContent = currentLang === 'ar' ? meta.arTitle : meta.enTitle;
+      document.getElementById('stageSub').textContent = meta.sub;
+      document.getElementById('hudStatus').textContent = (stageNum === 5 || liveDriveMode) ? 'ONLINE 3D' : `STAGE 0${stageNum}`;
+
+      document.querySelectorAll('.stage-btn').forEach(btn => {
+        const s = Number(btn.getAttribute('data-stage'));
+        if (s === stageNum) {
+          btn.className = 'stage-btn px-2 py-1.5 rounded-lg border border-emerald-400 bg-emerald-500/25 text-white text-[10px] sm:text-xs font-bold truncate transition';
+        } else if (s < stageNum) {
+          btn.className = 'stage-btn px-2 py-1.5 rounded-lg border border-emerald-500/35 bg-emerald-950/60 text-emerald-200 text-[10px] sm:text-xs font-semibold truncate transition';
+        } else {
+          btn.className = 'stage-btn px-2 py-1.5 rounded-lg border border-white/10 bg-white/5 text-slate-400 text-[10px] sm:text-xs font-semibold truncate transition';
+        }
+      });
+    }
+
+    function setCameraMode(mode) {
+      cameraMode = mode;
+      document.querySelectorAll('.cam-btn').forEach(btn => {
+        const m = btn.getAttribute('data-cam');
+        btn.className = (m === mode)
+          ? 'cam-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-emerald-400/60 bg-emerald-500/25 text-emerald-200 transition'
+          : 'cam-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-white/10 bg-white/5 text-slate-300 hover:border-emerald-400/40 transition';
+      });
+    }
+
+    document.querySelectorAll('.stage-btn').forEach(btn => btn.addEventListener('click', () => setStage(Number(btn.getAttribute('data-stage')))));
+    document.querySelectorAll('.cam-btn').forEach(btn => btn.addEventListener('click', () => setCameraMode(btn.getAttribute('data-cam'))));
+
+    document.getElementById('btnPlayPause').addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      document.getElementById('iconPlayPause').className = isPlaying ? 'fa-solid fa-pause' : 'fa-solid fa-play';
+      document.getElementById('txtPlayPause').textContent = isPlaying
+        ? (currentLang === 'ar' ? 'إيقاف' : 'Pause')
+        : (currentLang === 'ar' ? 'تشغيل' : 'Play');
+    });
+
+    document.getElementById('btnReplay').addEventListener('click', () => {
+      isPlaying = true;
+      liveDriveMode = false;
+      document.getElementById('iconPlayPause').className = 'fa-solid fa-pause';
+      document.getElementById('txtPlayPause').textContent = currentLang === 'ar' ? 'إيقاف' : 'Pause';
+      setCameraMode('cinema');
+      setStage(1, true);
+    });
+
+    document.getElementById('btnDriveMode').addEventListener('click', () => {
+      liveDriveMode = !liveDriveMode;
+      if (liveDriveMode) setStage(5, false);
+      const btn = document.getElementById('btnDriveMode');
+      btn.classList.toggle('bg-cyan-500', liveDriveMode);
+      btn.classList.toggle('text-[#041d13]', liveDriveMode);
+    });
+
+    document.getElementById('btnHotspots').addEventListener('click', () => {
+      showHotspots = !showHotspots;
+      document.getElementById('btnHotspots').style.opacity = showHotspots ? '1' : '0.45';
+      if (!showHotspots) document.getElementById('hotspotCard').classList.add('hidden');
+    });
+
+    document.getElementById('explodeSlider').addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      explodeFactor = val / 100;
+      document.getElementById('explodeVal').textContent = `${val}%`;
+    });
+
+    // ---------------------------------------------------------
+    // Synchronized 3D Voxel Grid & 180° Polar Radar Canvases
+    // ---------------------------------------------------------
+    const voxelCanvas = document.getElementById('voxelCanvas');
+    const vCtx = voxelCanvas.getContext('2d');
+    const radarCanvas = document.getElementById('radarCanvas');
+    const rCtx = radarCanvas.getContext('2d');
+
+    const radarObstacles = [
+      { angle: 32, dist: 0.58 },
+      { angle: 76, dist: 0.72 },
+      { angle: 124, dist: 0.44 },
+      { angle: 152, dist: 0.66 }
+    ];
+
+    function resizeSimCanvases() {
+      [voxelCanvas, radarCanvas].forEach(c => {
+        const p = c.parentElement;
+        c.width = p.clientWidth * window.devicePixelRatio;
+        c.height = p.clientHeight * window.devicePixelRatio;
+        c.getContext('2d').setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+      });
+    }
+
+    function drawVoxelSim(t) {
+      const w = voxelCanvas.parentElement.clientWidth;
+      const h = voxelCanvas.parentElement.clientHeight;
+      vCtx.clearRect(0, 0, w, h);
+
+      const cx = w * 0.5;
+      const cy = h * 0.62;
+      const tileW = Math.min(w, h) * 0.055;
+      const tileH = tileW * 0.52;
+
+      const iso = (gx, gy, gz = 0) => ({
+        x: cx + (gx - gy) * tileW,
+        y: cy + (gx + gy) * tileH - gz * tileH * 1.4
+      });
+
+      // Draw 9x9 Representative Isometric Grid
+      vCtx.strokeStyle = 'rgba(16, 185, 129, 0.22)';
+      vCtx.lineWidth = 1;
+      for (let i = -4; i <= 4; i++) {
+        const a = iso(i, -4), b = iso(i, 4);
+        vCtx.beginPath(); vCtx.moveTo(a.x, a.y); vCtx.lineTo(b.x, b.y); vCtx.stroke();
+        const c = iso(-4, i), d = iso(4, i);
+        vCtx.beginPath(); vCtx.moveTo(c.x, c.y); vCtx.lineTo(d.x, d.y); vCtx.stroke();
+      }
+
+      // Draw A* Optimal Path
+      const pathPts = [[-3, 3], [-2, 2], [-1, 1], [0, 1], [1, 0], [2, -1], [3, -2]];
+      vCtx.strokeStyle = '#34d399';
+      vCtx.lineWidth = 3;
+      vCtx.beginPath();
+      pathPts.forEach(([px, py], idx) => {
+        const pt = iso(px, py, 0.08);
+        if (idx === 0) vCtx.moveTo(pt.x, pt.y); else vCtx.lineTo(pt.x, pt.y);
+      });
+      vCtx.stroke();
+
+      // Draw Height-Mapped 3D Voxel Obstacles
+      const blocks = [
+        [-2, -2, 2.2, '#ef4444'], [-1, -2, 1.5, '#f97316'],
+        [2, 1, 2.4, '#f59e0b'], [2, 2, 1.6, '#10b981'],
+        [-3, 0, 1.8, '#0ea5e9'], [0, -3, 1.4, '#eab308']
+      ];
+      blocks.forEach(([bx, by, bh, col]) => {
+        const pulse = bh + Math.sin(t * 2 + bx) * 0.12;
+        const top = iso(bx, by, pulse);
+        const left = iso(bx, by + 0.8, 0);
+        const right = iso(bx + 0.8, by, 0);
+        const bot = iso(bx + 0.8, by + 0.8, 0);
+        const topL = iso(bx, by + 0.8, pulse);
+        const topR = iso(bx + 0.8, by, pulse);
+        const topB = iso(bx + 0.8, by + 0.8, pulse);
+
+        vCtx.fillStyle = col;
+        vCtx.globalAlpha = 0.88;
+        vCtx.beginPath();
+        vCtx.moveTo(top.x, top.y); vCtx.lineTo(topR.x, topR.y); vCtx.lineTo(topB.x, topB.y); vCtx.lineTo(topL.x, topL.y);
+        vCtx.closePath(); vCtx.fill();
+
+        vCtx.globalAlpha = 0.55;
+        vCtx.beginPath();
+        vCtx.moveTo(topL.x, topL.y); vCtx.lineTo(topB.x, topB.y); vCtx.lineTo(bot.x, bot.y); vCtx.lineTo(left.x, left.y);
+        vCtx.closePath(); vCtx.fill();
+
+        vCtx.globalAlpha = 0.35;
+        vCtx.beginPath();
+        vCtx.moveTo(topR.x, topR.y); vCtx.lineTo(topB.x, topB.y); vCtx.lineTo(bot.x, bot.y); vCtx.lineTo(right.x, right.y);
+        vCtx.closePath(); vCtx.fill();
+        vCtx.globalAlpha = 1;
+      });
+    }
+
+    function drawRadarSim() {
+      const w = radarCanvas.parentElement.clientWidth;
+      const h = radarCanvas.parentElement.clientHeight;
+      rCtx.clearRect(0, 0, w, h);
+
+      const cx = w / 2;
+      const cy = h - 18;
+      const maxR = Math.min(w * 0.44, h - 34);
+
+      rCtx.strokeStyle = 'rgba(16, 185, 129, 0.24)';
+      rCtx.lineWidth = 1;
+      for (let i = 1; i <= 4; i++) {
+        rCtx.beginPath();
+        rCtx.arc(cx, cy, (maxR / 4) * i, Math.PI, 0, false);
+        rCtx.stroke();
+      }
+
+      rCtx.font = '10px "IBM Plex Mono", monospace';
+      rCtx.fillStyle = 'rgba(110, 231, 183, 0.78)';
+      rCtx.textAlign = 'center';
+      for (let deg = 0; deg <= 180; deg += 30) {
+        const rad = Math.PI + (deg * Math.PI) / 180;
+        rCtx.beginPath();
+        rCtx.moveTo(cx, cy);
+        rCtx.lineTo(cx + Math.cos(rad) * maxR, cy + Math.sin(rad) * maxR);
+        rCtx.stroke();
+        rCtx.fillText(`${deg}°`, cx + Math.cos(rad) * (maxR + 13), cy + Math.sin(rad) * (maxR + 13) + 3);
+      }
+
+      const sweepRad = Math.PI + (panAngleDeg * Math.PI) / 180;
+      rCtx.beginPath();
+      rCtx.moveTo(cx, cy);
+      rCtx.arc(cx, cy, maxR, sweepRad - 0.24, sweepRad + 0.04, false);
+      rCtx.closePath();
+      rCtx.fillStyle = 'rgba(16, 185, 129, 0.24)';
+      rCtx.fill();
+
+      rCtx.strokeStyle = '#34d399';
+      rCtx.lineWidth = 2;
+      rCtx.beginPath();
+      rCtx.moveTo(cx, cy);
+      rCtx.lineTo(cx + Math.cos(sweepRad) * maxR, cy + Math.sin(sweepRad) * maxR);
+      rCtx.stroke();
+
+      let nearestCm = 180;
+      radarObstacles.forEach(ob => {
+        const hit = Math.abs(panAngleDeg - ob.angle) < 12;
+        if (hit) nearestCm = Math.round(ob.dist * 180);
+        const oRad = Math.PI + (ob.angle * Math.PI) / 180;
+        const ox = cx + Math.cos(oRad) * (maxR * ob.dist);
+        const oy = cy + Math.sin(oRad) * (maxR * ob.dist);
+
+        rCtx.beginPath();
+        rCtx.arc(ox, oy, hit ? 6.5 : 4, 0, Math.PI * 2);
+        rCtx.fillStyle = hit ? '#fb7185' : 'rgba(251, 113, 133, 0.45)';
+        rCtx.fill();
+      });
+
+      document.getElementById('radarAngleTxt').textContent = `${Math.round(panAngleDeg)}°`;
+      document.getElementById('radarDistTxt').textContent = `${nearestCm} cm`;
+      document.getElementById('hudPan').textContent = `${Math.round(panAngleDeg)}°`;
+    }
+
+    // ---------------------------------------------------------
+    // Main 60fps Studio Render Loop
+    // ---------------------------------------------------------
+    const clock = new THREE.Clock();
+    const targetCamPos = new THREE.Vector3();
+    const targetLookAt = new THREE.Vector3(0, 0.9, 0);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      if (isPlaying && !liveDriveMode) {
+        stageElapsed += dt;
+        if (stageElapsed >= STAGE_DURATION) {
+          stageElapsed = 0;
+          if (activeStage < 5) setStage(activeStage + 1, false);
+        }
+      }
+
+      // Smooth Exploded & Assembly Transitions
+      const explodeOffsets = { 1: 0, 2: 0.48, 3: 1.15, 4: 1.75, 5: 1.15 };
+      for (let s = 1; s <= 5; s++) {
+        const grp = stageGroups[s];
+        const visible = s <= activeStage;
+        grp.visible = visible;
+        const targetY = visible ? explodeOffsets[s] * explodeFactor : 3.4;
+        grp.position.y += (targetY - grp.position.y) * Math.min(1, dt * 6.5);
+      }
+
+      // Live Stage 5 or Live Drive & Scan Mode
+      const isLive = activeStage >= 5 || liveDriveMode;
+      if (scanConeMesh) {
+        scanConeMesh.visible = isLive;
+        scanConeMesh.material.opacity = 0.16 + Math.sin(t * 6) * 0.06;
+      }
+
+      if (isLive) {
+        panAngleDeg += 54 * dt * panDir;
+        if (panAngleDeg >= 175) { panAngleDeg = 175; panDir = -1; }
+        if (panAngleDeg <= 5) { panAngleDeg = 5; panDir = 1; }
+        if (panServoHead) panServoHead.rotation.y = THREE.MathUtils.degToRad(90 - panAngleDeg);
+        wheelMeshes.forEach(w => { w.rotation.x += dt * (liveDriveMode ? 4.2 : 1.6); });
+      } else if (panServoHead) {
+        panServoHead.rotation.y *= 0.9;
+      }
+
+      glowingLeds.forEach((led, idx) => {
+        led.material.emissiveIntensity = isLive ? (1.8 + Math.sin(t * 6 + idx) * 1.1) : 0.5;
+      });
+
+      // Camera Choreography
+      if (cameraMode === 'cinema') {
+        const orbitAngle = t * 0.22 + (activeStage - 1) * 0.5;
+        const radius = activeStage === 5 ? 5.8 : 4.8;
+        const height = activeStage === 3 ? 3.4 : 2.6;
+        targetCamPos.set(Math.sin(orbitAngle) * radius, height, Math.cos(orbitAngle) * radius);
+        targetLookAt.set(0, 0.9 + explodeFactor * 0.5, 0);
+        camera.position.lerp(targetCamPos, dt * 2.2);
+        controls.target.lerp(targetLookAt, dt * 3.0);
+      } else if (cameraMode === 'sensors') {
+        targetCamPos.set(0.7, 1.85, 3.85);
+        targetLookAt.set(0, 1.35, 1.0);
+        camera.position.lerp(targetCamPos, dt * 4.0);
+        controls.target.lerp(targetLookAt, dt * 4.0);
+      } else if (cameraMode === 'mcu') {
+        targetCamPos.set(0.01, 5.1, 0.45);
+        targetLookAt.set(0, 1.2, 0);
+        camera.position.lerp(targetCamPos, dt * 4.0);
+        controls.target.lerp(targetLookAt, dt * 4.0);
+      } else if (cameraMode === 'underbody') {
+        targetCamPos.set(3.6, 0.75, 2.2);
+        targetLookAt.set(0, 0.65, 0);
+        camera.position.lerp(targetCamPos, dt * 4.0);
+        controls.target.lerp(targetLookAt, dt * 4.0);
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+      updateHotspots();
+      drawVoxelSim(t);
+      drawRadarSim();
+    }
+
+    // ---------------------------------------------------------
+    // Bilingual AR/EN Switcher
+    // ---------------------------------------------------------
+    document.getElementById('langToggle').addEventListener('click', () => {
+      currentLang = currentLang === 'ar' ? 'en' : 'ar';
+      document.documentElement.setAttribute('lang', currentLang);
+      document.documentElement.setAttribute('dir', currentLang === 'ar' ? 'rtl' : 'ltr');
+      document.getElementById('langLabel').textContent = currentLang === 'ar' ? 'English' : 'العربية';
+
+      document.querySelectorAll('[data-ar]').forEach(el => {
+        el.textContent = el.getAttribute(`data-${currentLang}`);
+      });
+
+      document.getElementById('txtPlayPause').textContent = isPlaying
+        ? (currentLang === 'ar' ? 'إيقاف' : 'Pause')
+        : (currentLang === 'ar' ? 'تشغيل' : 'Play');
+
+      setStage(activeStage, false);
+    });
+
+    // ---------------------------------------------------------
+    // High-Resolution Poster QR Code Generator
+    // ---------------------------------------------------------
+    const qrUrlInput = document.getElementById('qrUrlInput');
+    const qrBox = document.getElementById('qrcodeBox');
+
+    function renderQR(urlText) {
+      const cleanUrl = (urlText || '').trim() || 'https://mnu-group4-ai-rover-3d.netlify.app';
+      qrBox.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(qrBox, {
+          text: cleanUrl,
+          width: 220,
+          height: 220,
+          colorDark: '#050a08',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.H
+        });
+      }
+    }
+
+    document.getElementById('btnUpdateQr').addEventListener('click', () => {
+      renderQR(qrUrlInput.value);
+      showToast(currentLang === 'ar' ? 'تم تحديث الـ QR Code!' : 'QR Code updated!');
+    });
+
+    document.getElementById('btnDownloadQr').addEventListener('click', () => {
+      const qrCanvas = qrBox.querySelector('canvas');
+      const qrImg = qrBox.querySelector('img');
+      const dataUrl = qrCanvas ? qrCanvas.toDataURL('image/png') : (qrImg ? qrImg.src : null);
+      if (!dataUrl) return;
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = 'AI_Rover_3D_Poster_QR.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast(currentLang === 'ar' ? 'تم تحميل صورة الـ QR!' : 'High-Res QR PNG downloaded!');
+    });
+
+    // Copy Email & Toast
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      setTimeout(() => toast.classList.add('opacity-0'), 2200);
+    }
+
+    document.getElementById('btnCopyEmail').addEventListener('click', () => {
+      const ta = document.createElement('textarea');
+      ta.value = 'ahmedgosoxdj@gmail.com';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      showToast(currentLang === 'ar' ? 'تم نسخ البريد الإلكتروني!' : 'Email copied!');
+    });
+
+    // Resize & Boot
+    window.addEventListener('resize', () => {
+      camera.aspect = heroEl.clientWidth / heroEl.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(heroEl.clientWidth, heroEl.clientHeight);
+      resizeSimCanvases();
+    });
+
+    window.addEventListener('load', () => {
+      const defaultUrl = window.location.href.startsWith('http')
+        ? window.location.href
+        : 'https://mnu-group4-ai-rover-3d.netlify.app';
+      qrUrlInput.value = defaultUrl;
+      renderQR(defaultUrl);
+      resizeSimCanvases();
+      setStage(1, true);
+      animate();
+    });
+  </script>
+</body>
+</html>
